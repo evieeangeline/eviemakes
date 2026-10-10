@@ -8,20 +8,23 @@ This document is for AI agents and future contributors. Read it before making ch
 
 A personal portfolio and creative hub for Evangeline Sturges, a maker/creative. The domain is "evie makes."
 
-The site has two distinct layers:
-1. **The portfolio shell** — landing page, about, project index, contact. Mostly static, content-driven.
-2. **Web projects** — individual interactive/animated projects that live inside the site as their own pages. These can be heavily animated or interactive — think canvas experiments, generative art, interactive data, rich UI demos.
+The site is a **hub**, and big projects are **separate apps**:
+1. **The hub (this repo)** — landing page, about, project index, blog posts, project write-ups / case studies, contact, and small toys (e.g. the `/wip` guessing game). Mostly static, content-driven.
+2. **Standalone projects** — big interactive projects are their own repos and Vercel deployments, each on a subdomain of the hub's domain. The hub only links to them.
+
+| Project | Repo | URL |
+|---|---|---|
+| Lace fish (3D fish tank) | `evieeangeline/lacefish` | https://lacefish.eviemakes.com |
+
+**When to make a project standalone:** it has its own heavy dependencies (3D, physics, big libraries), its own backend or data (APIs, databases), or its own name and audience. Otherwise it stays in the hub. A write-up *about* a standalone project still belongs here, linking out to it.
 
 ---
 
 ## Current state
 
-A single "coming soon" / business card page at `src/pages/index.astro`. It shows:
-- The brand name "evie makes"
-- "Watch this space"
-- Links to LinkedIn and Instagram
+A business card home page at `src/pages/index.astro`: the brand name, a tagline, LinkedIn and Instagram links, and image tiles scattered around the card (configured in `src/config.ts` as `homeBlocks`). Each tile links either to a standalone project's URL or to `/wip`, a wordle-style "guess the page name" game shown for projects that aren't built yet. `/wip` reads the answer from `sessionStorage` (set by the tile's `answer`), which only works for same-origin links.
 
-It is intentionally minimal — a placeholder while the full site is built.
+There's also a `404.astro` page. The rest of the site is still to be built.
 
 ---
 
@@ -49,14 +52,15 @@ It is intentionally minimal — a placeholder while the full site is built.
 ### Content structure (to be built)
 Use **Astro Content Collections** for project entries. Each project should have frontmatter like:
 ```
-title, description, date, tags, thumbnail, type (portfolio | web-project)
+title, description, date, tags, thumbnail, externalUrl?
 ```
+`externalUrl` is set for standalone projects, so the project card links out to the subdomain instead of an internal page.
 
 ### MDX pages
 Project case studies / write-ups live in `src/content/projects/` as `.mdx` files. They can import and embed React components inline.
 
-### Web projects
-Heavy interactive pieces live under `src/pages/projects/[slug].astro` or as dedicated pages. They can use canvas, WebGL, Three.js, Framer Motion, GSAP — whatever the project needs. They are isolated from the rest of the site's bundle.
+### Standalone projects
+Don't build heavy interactive pieces (WebGL, Three.js, physics, backends) inside this repo — create a new repo with the same stack, deploy it on Vercel under a subdomain, and link to it from here. Copy the design tokens below into the new project (there's no shared package; keep them in sync by hand). Small, lightweight toys can still live here as pages.
 
 ---
 
@@ -100,14 +104,17 @@ yarn preview        # preview the build
 ```
 src/
   pages/
-    index.astro         # coming soon / business card (current)
-  layouts/
-    Layout.astro        # base HTML shell (mostly unused — index.astro is self-contained)
+    index.astro         # business card home page with project tiles
+    wip.astro           # "work in progress" guessing game
+    404.astro
+  config.ts             # social links and home page tiles (homeBlocks)
   components/           # shared React and Astro components (to be populated)
   content/              # Astro content collections (to be created)
     projects/           # .mdx project write-ups
 agent/
   CONTEXT.md            # this file
+  IMAGE-LAYOUT.md       # how the home page tiles are placed
 public/
   favicon.svg           # branded: yellow bg, coral "e", teal star
+  images/               # home page tiles, 404 image
 ```

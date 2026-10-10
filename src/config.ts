@@ -6,12 +6,11 @@ export const social = {
 export type HomeBlock = {
   image: string;
   alt: string;
-  href?: string;
-  answer?: string;
+  href?: string;     // internal path, or full URL for projects on their own subdomain
+  answer?: string;   // name to guess on /wip — only for blocks linking there
 };
 
 export const homeBlocks: HomeBlock[] = [
-  { image: '/images/home/fih crop.png', alt: 'lace fish',        href: '/wip', answer: 'LACE FISH' },
-  { image: '/images/home/ball.png',     alt: 'pool ball',         href: '/wip', answer: 'POOL GAMES' },
+  { image: '/images/home/fih crop.png', alt: 'lace fish',         href: 'https://lacefish.eviemakes.com' },
   { image: '/images/home/boat.png',     alt: 'water bottle boat', href: '/wip', answer: 'WATER BOTTLE BOAT' },
 ];

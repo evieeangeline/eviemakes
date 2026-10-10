@@ -33,12 +33,12 @@
 </html>
 
 <script>
-  const ANSWER  = sessionStorage.getItem('wip-answer') || 'POOL GAMES';
+  const ANSWER  = sessionStorage.getItem('wip-answer') || 'WATER BOTTLE BOAT';
   sessionStorage.removeItem('wip-answer');
   const UP      = ANSWER.toUpperCase();
-  const WORDS   = UP.split(' ');                    // ['POOL', 'GAMES']
-  const LETTERS = UP.replace(/ /g, '');             // 'POOLGAMES'
-  const N       = LETTERS.length;                   // 9
+  const WORDS   = UP.split(' ');                    // ['WATER', 'BOTTLE', 'BOAT']
+  const LETTERS = UP.replace(/ /g, '');             // 'WATERBOTTLEBOAT'
+  const N       = LETTERS.length;                   // 15
 
   // ─── State ───────────────────────────────────────────────────────────────
   let guesses      = [];          // { letters: string[], result: state[] }
