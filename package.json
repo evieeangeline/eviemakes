@@ -11,9 +11,11 @@
   "dependencies": {
     "@astrojs/mdx": "^4",
     "@astrojs/react": "^5.0.7",
+    "@dimforge/rapier2d-compat": "^0.21.0",
     "@types/react": "^19.2.16",
     "@types/react-dom": "^19.2.3",
     "astro": "^5.8.1",
+    "poly-decomp-es": "^0.4.2",
     "react": "^19.2.7",
     "react-dom": "^19.2.7"
   },

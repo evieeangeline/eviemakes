@@ -15,6 +15,7 @@ The site is a **hub**, and big projects are **separate apps**:
 | Project | Repo | URL |
 |---|---|---|
 | Lace fish (3D fish tank) | `evieeangeline/lacefish` | https://lacefish.eviemakes.com |
+| metroexit (Sydney Metro station exits) | `evieeangeline/metroexit` | https://metroexit.eviemakes.com |
 
 **When to make a project standalone:** it has its own heavy dependencies (3D, physics, big libraries), its own backend or data (APIs, databases), or its own name and audience. Otherwise it stays in the hub. A write-up *about* a standalone project still belongs here, linking out to it.
 
@@ -22,7 +23,7 @@ The site is a **hub**, and big projects are **separate apps**:
 
 ## Current state
 
-A business card home page at `src/pages/index.astro`: the brand name, a tagline, LinkedIn and Instagram links, and image tiles scattered around the card (configured in `src/config.ts` as `homeBlocks`). Each tile links either to a standalone project's URL or to `/wip`, a wordle-style "guess the page name" game shown for projects that aren't built yet. `/wip` reads the answer from `sessionStorage` (set by the tile's `answer`), which only works for same-origin links.
+A home page at `src/pages/index.astro`: the brand name in the top left, with a short intro and LinkedIn and Instagram links underneath, with project image tiles (configured in `src/config.ts` as `homeBlocks`) that fall from above and land on the bottom of the screen. A long press drags a tile; a short click opens it. See `IMAGE-LAYOUT.md`. Each tile links either to a standalone project's URL or to `/wip`, a wordle-style "guess the page name" game shown for projects that aren't built yet. `/wip` reads the answer from `sessionStorage` (set by the tile's `answer`), which only works for same-origin links.
 
 There's also a `404.astro` page. The rest of the site is still to be built.
 
@@ -104,7 +105,7 @@ yarn preview        # preview the build
 ```
 src/
   pages/
-    index.astro         # business card home page with project tiles
+    index.astro         # home page with falling project tiles
     wip.astro           # "work in progress" guessing game
     404.astro
   config.ts             # social links and home page tiles (homeBlocks)
@@ -113,7 +114,7 @@ src/
     projects/           # .mdx project write-ups
 agent/
   CONTEXT.md            # this file
-  IMAGE-LAYOUT.md       # how the home page tiles are placed
+  IMAGE-LAYOUT.md       # how the falling tiles and dragging work
 public/
   favicon.svg           # branded: yellow bg, coral "e", teal star
   images/               # home page tiles, 404 image

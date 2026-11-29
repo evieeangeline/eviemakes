@@ -1,6 +1,8 @@
 ---
 import { social, homeBlocks } from '../config';
 
+const credits = homeBlocks.filter((block) => block.credit);
+
 ---
 <!doctype html>
 <html lang="en">
@@ -19,40 +21,15 @@ import { social, homeBlocks } from '../config';
   </head>
   <body>
 
-    <div class="bg-shapes">
-      {homeBlocks.map((block) => (
-        <div class="sf">
-          {block.href ? (
-            <a href={block.href} class="img-block" aria-label={block.alt} data-answer={block.answer}>
-              <img src={block.image} alt="" />
-            </a>
-          ) : (
-            <div class="img-block">
-              <img src={block.image} alt={block.alt} />
-            </div>
-          )}
-        </div>
-      ))}
-    </div>
-
     <main>
       <h1 class="brand">
         evie<span class="star" aria-hidden="true">✦</span>makes
       </h1>
 
-      <div class="accent-blocks" aria-hidden="true">
-        <span class="ab coral"></span>
-        <span class="ab teal"></span>
-        <span class="ab lav"></span>
-      </div>
-
-      <p class="tagline">hey! i'm evangeline. i like making things... here are some of them :)</p>
-
-      <div class="pips" aria-hidden="true">
-        <span class="pip lav"></span>
-        <span class="pip coral"></span>
-        <span class="pip teal"></span>
-      </div>
+      <p class="intro">
+        welcome! this is where i keep the things i've made: code and engineering projects,
+        music, photos from my travels, and a few half-finished ideas.
+      </p>
 
       <nav class="links" aria-label="Social links">
         <a
@@ -83,127 +60,408 @@ import { social, homeBlocks } from '../config';
       </nav>
     </main>
 
+    <div class="drops">
+      {homeBlocks.map((block) => {
+        const width = block.width ?? 220;
+        return block.href ? (
+          <a href={block.href} class="drop" aria-label={block.alt} data-width={width} data-answer={block.answer}>
+            <img src={block.image} alt="" />
+          </a>
+        ) : (
+          <div class="drop" data-width={width}>
+            <img src={block.image} alt={block.alt} />
+          </div>
+        );
+      })}
+    </div>
+
+    {credits.length > 0 && (
+      <p class="credits">
+        {credits.map((block, i) => (
+          <span>
+            {i > 0 && ' · '}
+            {block.alt} photo: <a href={block.credit!.source}>{block.credit!.author}</a>,{' '}
+            <a href={block.credit!.licenseUrl}>{block.credit!.license}</a>
+            {block.credit!.changes && `, ${block.credit!.changes}`}
+          </span>
+        ))}
+      </p>
+    )}
+
   </body>
 </html>
 
 <script>
-  // ─── Seeded PRNG (mulberry32) ───
-  function mulberry32(seed: number) {
-    return () => {
-      seed = (seed + 0x6D2B79F5) | 0;
-      let t = Math.imul(seed ^ (seed >>> 15), 1 | seed);
-      t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
-      return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
-    };
+  import RAPIER from '@dimforge/rapier2d-compat';
+  import { quickDecomp, makeCCW, removeCollinearPoints, removeDuplicatePoints } from 'poly-decomp-es';
+  import { outlineFromMask } from '../lib/outline';
+
+  type Vec = { x: number; y: number };
+
+  const PX       = 50;     // screen px per physics metre
+  const GRAVITY  = 20;     // m/s² — about 1000 px/s², quick enough to feel snappy
+  const GAP      = 16;     // px between lanes, and from the screen edges
+  const WALL     = 400;    // px thickness of the invisible floor and side walls
+  const STEP     = 1 / 60; // s per physics step
+  const CELL     = 3;      // px per cell when tracing image outlines
+  const HOLD_MS  = 300;    // press this long to pick a tile up; a shorter click follows the link
+  const MOVE_TOLERANCE = 8;  // px a press can move and still count as a click
+
+  // Tiles grow when hovered or held. Their collision shapes grow with them,
+  // so they push the walls and their neighbours instead of overlapping them.
+  const HOVER_SCALE = 1.06;
+  const DRAG_SCALE  = 1.1;
+  const SCALE_STIFFNESS = 600;  // spring that eases the scale towards its target (springy, slight overshoot)
+  const SCALE_DAMPING   = 30;
+  const RESHAPE_AT = 0.004;     // rebuild the collision shape once the scale has moved this much
+
+  // Dragging pulls the held point towards the pointer with a damped spring,
+  // so the tile swings from where it was grabbed
+  const DRAG_STIFFNESS = 300;   // per second²
+  const DRAG_DAMPING   = 24;    // per second
+
+  type Drop = {
+    el: HTMLElement;
+    body: RAPIER.RigidBody;
+    pieces: Vec[][];  // convex pieces of the outline, in px relative to the image centre, unscaled
+    w: number;
+    h: number;
+    density: number;  // at scale 1; lowered as the tile grows so its mass stays the same
+    scale: number;
+    scaleVel: number;
+    builtScale: number;
+    order: number;    // DOM order, so the tile drawn on top wins a click
+  };
+
+  function shuffle<T>(items: T[]): T[] {
+    const out = [...items];
+    for (let i = out.length - 1; i > 0; i--) {
+      const j = Math.floor(Math.random() * (i + 1));
+      [out[i], out[j]] = [out[j], out[i]];
+    }
+    return out;
   }
 
-  function rectsOverlap(
-    a: { left: number; top: number; right: number; bottom: number },
-    b: { left: number; top: number; right: number; bottom: number },
-    margin = 0
-  ) {
-    return !(
-      a.right  + margin < b.left  ||
-      a.left   > b.right + margin ||
-      a.bottom + margin < b.top   ||
-      a.top    > b.bottom + margin
-    );
+  /** Polygon around the opaque part of an image drawn at w × h, or null if it can't be traced. */
+  function traceImage(img: HTMLImageElement, w: number, h: number): Vec[] | null {
+    const gw = Math.ceil(w / CELL), gh = Math.ceil(h / CELL);
+    const canvas = document.createElement('canvas');
+    canvas.width = gw;
+    canvas.height = gh;
+    const ctx = canvas.getContext('2d', { willReadFrequently: true });
+    if (!ctx) return null;
+    ctx.drawImage(img, 0, 0, gw, gh);
+    const { data } = ctx.getImageData(0, 0, gw, gh);
+    const mask = new Uint8Array(gw * gh);
+    for (let i = 0; i < mask.length; i++) mask[i] = data[i * 4 + 3] > 102 ? 1 : 0;
+    const outline = outlineFromMask(mask, gw, gh, 1).map(p => ({ x: p.x * w / gw, y: p.y * h / gh }));
+    return outline.length >= 3 ? outline : null;
   }
 
-  const SEED     = 42;
-  const MARGIN   = 24;
-  const EDGE_PAD = 20;
-
-  function layout(isResize = false) {
-    const wrappers = Array.from(document.querySelectorAll<HTMLElement>('.sf'));
-    if (!wrappers.length) return;
-
-    if (!isResize) {
-      wrappers.forEach(w => {
-        w.classList.remove('placed');
-        w.style.left = '';
-        w.style.top  = '';
-      });
-    }
-
-    const rand = mulberry32(SEED);
-    const card = document.querySelector<HTMLElement>('main');
-    if (!card) return;
-    const cr = card.getBoundingClientRect();
-
-    const vw = window.innerWidth;
-    const vh = window.innerHeight;
-    const placed: { left: number; top: number; right: number; bottom: number }[] = [];
-
-    for (const wrapper of wrappers) {
-      const block = wrapper.querySelector<HTMLElement>('.img-block');
-      if (!block) continue;
-
-      const w = block.offsetWidth;
-      const h = block.offsetHeight;
-
-      let fx: number | null = null;
-      let fy: number | null = null;
-
-      for (let attempt = 0; attempt < 300; attempt++) {
-        const x = EDGE_PAD + rand() * (vw - w - EDGE_PAD * 2);
-        const y = EDGE_PAD + rand() * (vh - h - EDGE_PAD * 2);
-        const rect = { left: x, top: y, right: x + w, bottom: y + h };
-
-        if (rectsOverlap(rect, { left: cr.left, top: cr.top, right: cr.right, bottom: cr.bottom }, MARGIN)) continue;
-        if (placed.some(p => rectsOverlap(rect, p, MARGIN))) continue;
-
-        fx = x; fy = y;
-        placed.push(rect);
-        break;
-      }
-
-      if (fx !== null && fy !== null) {
-        wrapper.style.left = `${Math.round(fx)}px`;
-        wrapper.style.top  = `${Math.round(fy)}px`;
-        if (!isResize) wrapper.classList.add('placed');
-      }
-      // If 300 attempts fail the image stays where it was (resize) or hidden (initial).
-      // Future: push into a scroll zone below the viewport.
-    }
+  /** Convex pieces covering the image's shape (or its whole rectangle), centred on the image centre. */
+  function shapeOf(img: HTMLImageElement, w: number, h: number): Vec[][] {
+    const rect = [[{ x: -w / 2, y: -h / 2 }, { x: w / 2, y: -h / 2 }, { x: w / 2, y: h / 2 }, { x: -w / 2, y: h / 2 }]];
+    const outline = traceImage(img, w, h);
+    if (!outline) return rect;
+    const poly: [number, number][] = outline.map(p => [p.x - w / 2, p.y - h / 2]);
+    removeDuplicatePoints(poly, 0.01);
+    removeCollinearPoints(poly, 0.01);
+    makeCCW(poly);
+    const pieces = quickDecomp(poly).filter(piece => piece.length >= 3);
+    return pieces.length ? pieces.map(piece => piece.map(([x, y]) => ({ x, y }))) : rect;
   }
 
   async function init() {
-    const imgs = Array.from(document.querySelectorAll<HTMLImageElement>('.sf img'));
-    await Promise.all(imgs.map(img => img.decode().catch(() => {})));
-    layout(false);
+    const els = Array.from(document.querySelectorAll<HTMLElement>('.drop'));
+    if (!els.length) return;
+
+    const imgs = els.map(el => el.querySelector('img')!);
+    await Promise.all([RAPIER.init(), ...imgs.map(img => img.decode().catch(() => {}))]);
+
+    let vw = window.innerWidth;
+    let vh = window.innerHeight;
+
+    // Shrink everything evenly if the tiles won't fit side by side
+    const wanted = els.map(el => Number(el.dataset.width) || 220);
+    const total  = wanted.reduce((sum, w) => sum + w, 0);
+    const room   = vw - GAP * (els.length + 1);
+    const fit    = Math.min(1, room / total);
+
+    // Each tile gets its own lane across the floor, in a random order, so they
+    // land next to each other rather than on top of each other
+    const slack = Math.max(0, room - total * fit) / els.length;
+    let laneStart = GAP;
+
+    const world = new RAPIER.World({ x: 0, y: GRAVITY });
+    world.lengthUnit = 1;
+    world.numSolverIterations = 8;   // steadier stacking than the default 4
+
+    function wall(x: number, y: number, w: number, h: number) {
+      const body = world.createRigidBody(RAPIER.RigidBodyDesc.fixed().setTranslation(x / PX, y / PX));
+      world.createCollider(RAPIER.ColliderDesc.cuboid(w / 2 / PX, h / 2 / PX).setFriction(0.6), body);
+      return body;
+    }
+    const floor = wall(vw / 2, vh + WALL / 2, 100000, WALL);
+    wall(-WALL / 2, 0, WALL, 100000);
+    const right = wall(vw + WALL / 2, 0, WALL, 100000);
+
+    /** Replaces a tile's colliders with its shape at its current scale. */
+    function buildColliders(d: Drop) {
+      for (let i = d.body.numColliders() - 1; i >= 0; i--) world.removeCollider(d.body.collider(i), false);
+      const s = d.scale;
+      let made = 0;
+      for (const piece of d.pieces) {
+        const pts = new Float32Array(piece.flatMap(p => [p.x * s / PX, p.y * s / PX]));
+        const desc = RAPIER.ColliderDesc.convexHull(pts);
+        if (!desc) continue;
+        world.createCollider(desc.setDensity(d.density / (s * s)).setFriction(0.6).setRestitution(0.3), d.body);
+        made++;
+      }
+      if (!made) {
+        world.createCollider(
+          RAPIER.ColliderDesc.cuboid(d.w * s / 2 / PX, d.h * s / 2 / PX)
+            .setDensity(d.density / (s * s)).setFriction(0.6).setRestitution(0.3),
+          d.body,
+        );
+      }
+      d.builtScale = s;
+      d.body.wakeUp();
+    }
+
+    const drops: Drop[] = [];
+    const byBody = new Map<number, Drop>();
+
+    for (const i of shuffle(els.map((_, i) => i))) {
+      const el  = els[i];
+      const img = imgs[i];
+      const w = wanted[i] * fit;
+      const h = w * (img.naturalHeight / img.naturalWidth || 1);
+
+      const x = laneStart + Math.random() * slack + w / 2;
+      const y = -h - Math.random() * vh * 0.8;   // above the screen, staggered
+      laneStart += w + slack + GAP;
+
+      const body = world.createRigidBody(
+        RAPIER.RigidBodyDesc.dynamic()
+          .setTranslation(x / PX, y / PX)
+          .setRotation((Math.random() - 0.5) * 0.6)
+          .setAngvel((Math.random() - 0.5) * 2.4)
+          .setLinearDamping(0.3)
+          .setAngularDamping(0.5)
+          .setCcdEnabled(true),   // fast tiles can't pass through each other or the floor
+      );
+      const d: Drop = {
+        el, body, pieces: shapeOf(img, w, h), w, h,
+        density: 1, scale: 1, scaleVel: 0, builtScale: 1, order: i,
+      };
+      buildColliders(d);
+
+      el.style.width  = `${w}px`;
+      el.style.height = `${h}px`;
+      drops.push(d);
+      byBody.set(body.handle, d);
+    }
+
+    function render() {
+      for (const { el, body, w, h, scale } of drops) {
+        const p = body.translation();
+        el.style.transform =
+          `translate(${p.x * PX}px, ${p.y * PX}px) rotate(${body.rotation()}rad) scale(${scale}) translate(${-w / 2}px, ${-h / 2}px)`;
+      }
+    }
+
+    // ─── Pointer state (declared here because the step uses it) ───
+
+    type Press = {
+      drop: Drop;
+      pointerId: number;
+      start: Vec;      // px
+      pointer: Vec;    // px
+      local: Vec;      // grabbed point in the body's frame, px, unscaled
+      holdTimer: ReturnType<typeof setTimeout> | null;
+      dragging: boolean;
+    };
+    let press: Press | null = null;
+    let hovered: Drop | null = null;
+
+    function targetScale(d: Drop) {
+      if (press?.dragging && press.drop === d) return DRAG_SCALE;
+      if (hovered === d && d.el instanceof HTMLAnchorElement) return HOVER_SCALE;
+      return 1;
+    }
+
+    /** A point in a body's frame (px, unscaled) → world metres. */
+    function toWorld(d: Drop, local: Vec): Vec {
+      const p = d.body.translation(), a = d.body.rotation(), s = d.scale;
+      const c = Math.cos(a), si = Math.sin(a);
+      return { x: p.x + (local.x * c - local.y * si) * s / PX, y: p.y + (local.x * si + local.y * c) * s / PX };
+    }
+
+    function step() {
+      for (const d of drops) {
+        // Ease the scale towards its target and reshape the colliders to match
+        const target = targetScale(d);
+        d.scaleVel += (SCALE_STIFFNESS * (target - d.scale) - SCALE_DAMPING * d.scaleVel) * STEP;
+        d.scale += d.scaleVel * STEP;
+        if (Math.abs(target - d.scale) < 0.0005 && Math.abs(d.scaleVel) < 0.01) { d.scale = target; d.scaleVel = 0; }
+        if (Math.abs(d.scale - d.builtScale) > RESHAPE_AT || (d.scale === target && d.builtScale !== target)) buildColliders(d);
+      }
+
+      if (press?.dragging) {
+        const d = press.drop;
+        const at = toWorld(d, press.local);
+        const v = d.body.velocityAtPoint(at);
+        const m = d.body.mass();
+        const tx = press.pointer.x / PX, ty = press.pointer.y / PX;
+        d.body.applyImpulseAtPoint({
+          x: m * (DRAG_STIFFNESS * (tx - at.x) - DRAG_DAMPING * v.x) * STEP,
+          y: m * (DRAG_STIFFNESS * (ty - at.y) - DRAG_DAMPING * v.y - GRAVITY) * STEP,
+        }, at, true);
+      }
+
+      world.timestep = STEP;
+      world.step();
+    }
+
+    if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+      // Skip the fall: settle the scene before showing it
+      for (let t = 0; t < 600; t++) step();
+    }
+
+    // Fixed-size steps, however often the screen refreshes
+    let last = performance.now();
+    let pending = 0;
+    function frame(now: number) {
+      pending = Math.min(pending + (now - last) / 1000, STEP * 5);  // don't try to catch up after a stall
+      last = now;
+      while (pending >= STEP) { step(); pending -= STEP; }
+      render();
+      requestAnimationFrame(frame);
+    }
+    render();
+    requestAnimationFrame(frame);
+    document.body.classList.add('drops-ready');
+
+    // ─── Pointer handling ───
+    // Tiles ignore pointer events (see CSS); presses are matched against the
+    // bodies' real shapes instead, so transparent corners don't count.
+
+    /** The topmost tile whose shape contains the point (px). */
+    function dropAt(x: number, y: number): Drop | null {
+      let top = null as Drop | null;   // set inside the callback, which TypeScript can't follow
+      world.intersectionsWithPoint({ x: x / PX, y: y / PX }, (collider) => {
+        const d = byBody.get(collider.parent()?.handle ?? -1);
+        if (d && (!top || d.order > top.order)) top = d;
+        return true;
+      });
+      return top;
+    }
+
+    function setHovered(next: Drop | null) {
+      if (next === hovered) return;
+      document.documentElement.classList.toggle('over-drop', next !== null);
+      hovered = next;
+    }
+
+    function startDrag(p: Press) {
+      if (p.holdTimer !== null) clearTimeout(p.holdTimer);
+      p.holdTimer = null;
+      p.dragging = true;
+      p.drop.body.wakeUp();
+      p.drop.body.setAngularDamping(3);   // swing, but don't spin wildly
+      p.drop.el.classList.add('dragging');
+      document.documentElement.classList.add('dragging-drop');
+    }
+
+    function endPress(followLink: boolean, e?: PointerEvent) {
+      if (!press) return;
+      const p = press;
+      press = null;
+      if (p.holdTimer !== null) clearTimeout(p.holdTimer);
+      if (p.dragging) {
+        p.drop.body.setAngularDamping(0.5);
+        p.drop.el.classList.remove('dragging');
+        document.documentElement.classList.remove('dragging-drop');
+      } else if (followLink && p.drop.el instanceof HTMLAnchorElement) {
+        const link = p.drop.el;
+        if (link.dataset.answer) sessionStorage.setItem('wip-answer', link.dataset.answer);
+        if (e && (e.metaKey || e.ctrlKey)) window.open(link.href, '_blank', 'noopener');
+        else window.location.href = link.href;
+      }
+    }
+
+    window.addEventListener('pointerdown', (e) => {
+      if (press || (e.pointerType === 'mouse' && e.button !== 0)) return;
+      const drop = dropAt(e.clientX, e.clientY);
+      if (!drop) return;   // let the press reach the text and buttons underneath
+      e.preventDefault();  // no text selection or native image drag
+      const point = { x: e.clientX, y: e.clientY };
+      // Where the press landed, in the tile's own unrotated, unscaled frame
+      const pos = drop.body.translation(), a = drop.body.rotation();
+      const dx = point.x - pos.x * PX, dy = point.y - pos.y * PX;
+      const c = Math.cos(a), s = Math.sin(a);
+      const local = { x: (dx * c + dy * s) / drop.scale, y: (-dx * s + dy * c) / drop.scale };
+      const p: Press = { drop, pointerId: e.pointerId, start: point, pointer: point, local, holdTimer: null, dragging: false };
+      p.holdTimer = setTimeout(() => startDrag(p), HOLD_MS);
+      press = p;
+      setHovered(drop);
+    });
+
+    window.addEventListener('pointermove', (e) => {
+      if (!press) {
+        if (e.pointerType === 'mouse') setHovered(dropAt(e.clientX, e.clientY));
+        return;
+      }
+      if (e.pointerId !== press.pointerId) return;
+      press.pointer = { x: e.clientX, y: e.clientY };
+      if (!press.dragging && Math.hypot(press.pointer.x - press.start.x, press.pointer.y - press.start.y) > MOVE_TOLERANCE) {
+        // Moving straight away also picks the tile up, rather than counting as a click
+        startDrag(press);
+      }
+    });
+
+    window.addEventListener('pointerup', (e) => {
+      if (press && e.pointerId === press.pointerId) {
+        const touch = e.pointerType !== 'mouse';
+        endPress(true, e);
+        if (touch) setHovered(null);   // no hover state left behind on touch screens
+      }
+    });
+    window.addEventListener('pointercancel', () => { endPress(false); setHovered(null); });
+    window.addEventListener('blur', () => endPress(false));
+    // Stop a long press opening the touch context menu over a tile
+    window.addEventListener('contextmenu', (e) => {
+      if (dropAt(e.clientX, e.clientY)) e.preventDefault();
+    });
+    document.documentElement.addEventListener('pointerleave', () => { if (!press) setHovered(null); });
+
+    window.addEventListener('resize', () => {
+      vw = window.innerWidth;
+      vh = window.innerHeight;
+      floor.setTranslation({ x: vw / 2 / PX, y: (vh + WALL / 2) / PX }, true);
+      right.setTranslation({ x: (vw + WALL / 2) / PX, y: 0 }, true);
+
+      // Pull back anything the new edges would cut off
+      for (const d of drops) {
+        const pts = d.pieces.flat().map(p => toWorld(d, p));
+        const minX = Math.min(...pts.map(p => p.x)) * PX;
+        const maxX = Math.max(...pts.map(p => p.x)) * PX;
+        const maxY = Math.max(...pts.map(p => p.y)) * PX;
+        const dx = minX < 0 ? -minX : maxX > vw ? vw - maxX : 0;
+        const dy = maxY > vh ? vh - maxY : 0;
+        const p = d.body.translation();
+        d.body.setTranslation({ x: p.x + dx / PX, y: p.y + dy / PX }, true);
+        d.body.wakeUp();
+      }
+      render();
+    });
   }
 
   document.fonts.ready.then(() => {
     document.body.classList.add('fonts-ready');
   });
 
-  document.querySelectorAll<HTMLAnchorElement>('[data-answer]').forEach(el => {
-    el.addEventListener('click', () => {
-      sessionStorage.setItem('wip-answer', el.dataset.answer!);
-    });
-  });
-
   init();
-
-  let rafId: number | null = null;
-  let settleTimer: ReturnType<typeof setTimeout> | null = null;
-
-  window.addEventListener('resize', () => {
-    // Live feedback every frame while resizing
-    if (rafId !== null) cancelAnimationFrame(rafId);
-    rafId = requestAnimationFrame(() => {
-      layout(true);
-      rafId = null;
-    });
-
-    // Accurate final placement after resize settles (main has reflowed by then)
-    if (settleTimer !== null) clearTimeout(settleTimer);
-    settleTimer = setTimeout(() => {
-      layout(true);
-      settleTimer = null;
-    }, 150);
-  });
 </script>
 
 <style>
@@ -224,6 +482,8 @@ import { social, homeBlocks } from '../config';
 
   html, body {
     height: 100%;
+    /* one-finger drags go to the tiles instead of panning or pull-to-refresh; pinch zoom still works */
+    touch-action: pinch-zoom;
   }
 
   body {
@@ -231,64 +491,78 @@ import { social, homeBlocks } from '../config';
     background-color: var(--yellow);
     background-image: radial-gradient(rgba(26, 26, 26, 0.1) 1.5px, transparent 1.5px);
     background-size: 28px 28px;
-    display: flex;
-    align-items: center;
-    justify-content: center;
     overflow: hidden;
     font-family: 'Unbounded', sans-serif;
   }
 
-  /* ─── Floating background shapes ─── */
-  .bg-shapes {
+  /* ─── Falling tiles ─── */
+  .drops {
     position: fixed;
     inset: 0;
     pointer-events: none;
-    z-index: 0;
+    z-index: 20;
   }
 
-  .sf {
+  /* Tiles never receive pointer events: the script matches presses against
+     each tile's traced shape, so clicks on transparent areas reach the page */
+  .drop {
     position: absolute;
+    top: 0;
+    left: 0;
+    display: block;
     pointer-events: none;
     visibility: hidden;
-    opacity: 0;
-    transition: opacity 0.5s ease;
-  }
-
-  .sf.placed {
-    visibility: visible;
-    opacity: 1;
-    transition: opacity 0.5s ease, left 0.3s ease, top 0.3s ease;
-  }
-
-  .img-block {
-    display: block;
-    width: 220px;
-    pointer-events: all;
-    transform: rotate(-1.8deg);
-    transition: transform 0.55s cubic-bezier(0.34, 1.56, 0.64, 1);
+    transform-origin: 0 0;
     text-decoration: none;
+    will-change: transform;
   }
 
-  a.img-block:hover,
-  .img-block:hover {
-    transform: rotate(0deg) translateY(-10px);
+  body.drops-ready .drop {
+    visibility: visible;
   }
 
-  .img-block img {
+  .drop img {
     width: 100%;
-    height: auto;
+    height: 100%;
     display: block;
+  }
+
+  /* hover and drag growth is done by the script, so the collision shape grows too */
+  .drop.dragging {
+    z-index: 1;
+  }
+
+  :global(html.over-drop) {
+    cursor: pointer;
+  }
+
+  :global(html.dragging-drop) {
+    cursor: grabbing;
+  }
+
+  /* ─── Image credits ─── */
+  .credits {
+    position: fixed;
+    top: 12px;
+    right: 16px;
+    z-index: 30;
+    max-width: calc(100% - 32px);
+    font-family: system-ui, sans-serif;
+    font-size: 0.65rem;
+    color: rgba(26, 26, 26, 0.6);
+    text-align: right;
+  }
+
+  .credits a {
+    color: inherit;
   }
 
   /* ─── Main ─── */
   main {
     position: relative;
     z-index: 10;
-    padding: 2.75rem 3rem;
-    max-width: 460px;
-    border: 4px solid var(--ink);
-    border-radius: 28px;
-    box-shadow: 8px 8px 0 var(--ink);
+    padding: clamp(1rem, 5vmin, 2.75rem) clamp(1rem, 5.5vmin, 3rem);
+    max-width: clamp(260px, 58vmin, 460px);
     animation: wrapperEnter 0.8s cubic-bezier(0.34, 1.56, 0.64, 1) both;
     animation-play-state: paused;
   }
@@ -312,7 +586,8 @@ import { social, homeBlocks } from '../config';
   .brand {
     font-family: 'Unbounded', sans-serif;
     font-weight: 900;
-    font-size: clamp(2.4rem, 8vw, 3.75rem);
+    /* scales with the smaller side of the window, so short or narrow windows both shrink it */
+    font-size: clamp(1.6rem, 7.5vmin, 3.75rem);
     color: var(--coral);
     line-height: 1;
     letter-spacing: -0.03em;
@@ -338,67 +613,20 @@ import { social, homeBlocks } from '../config';
     to { transform: rotate(360deg); }
   }
 
-  /* ─── Accent color blocks ─── */
-  .accent-blocks {
-    display: flex;
-    gap: 7px;
-    margin: 1.5rem 0 1.3rem;
-    animation: staggerIn 0.5s 0.48s both;
-    animation-play-state: paused;
-  }
-
-  body.fonts-ready .accent-blocks {
-    animation-play-state: running;
-  }
-
-  .ab {
-    height: 9px;
-    border-radius: 5px;
-    border: 2px solid var(--ink);
-  }
-
-  .ab.coral  { background: var(--coral); flex: 2; }
-  .ab.teal   { background: var(--teal);  flex: 3; }
-  .ab.lav    { background: var(--lav);   flex: 1.5; }
-
-  /* ─── Tagline ─── */
-  .tagline {
-    font-family: 'Unbounded', sans-serif;
-    font-size: clamp(0.75rem, 2.5vw, 1rem);
+  /* ─── Intro ─── */
+  .intro {
+    font-size: clamp(0.6rem, 1.6vmin, 0.78rem);
     font-weight: 700;
-    color: var(--ink);
-    line-height: 1.2;
-    animation: staggerIn 0.5s 0.58s both;
+    color: rgba(26, 26, 26, 0.6);
+    line-height: 1.5;
+    margin: clamp(0.7rem, 2.2vmin, 1.3rem) 0 clamp(0.9rem, 2.6vmin, 1.6rem);
+    animation: staggerIn 0.5s 0.5s both;
     animation-play-state: paused;
   }
 
-  body.fonts-ready .tagline {
+  body.fonts-ready .intro {
     animation-play-state: running;
   }
-
-  /* ─── Pips ─── */
-  .pips {
-    display: flex;
-    gap: 7px;
-    margin: 1.3rem 0 1.6rem;
-    animation: staggerIn 0.5s 0.68s both;
-    animation-play-state: paused;
-  }
-
-  body.fonts-ready .pips {
-    animation-play-state: running;
-  }
-
-  .pip {
-    width: 11px;
-    height: 11px;
-    border-radius: 50%;
-    border: 2px solid var(--ink);
-  }
-
-  .pip.lav   { background: var(--lav); }
-  .pip.coral { background: var(--coral); }
-  .pip.teal  { background: var(--teal); }
 
   /* ─── Links ─── */
   .links {
@@ -471,6 +699,17 @@ import { social, homeBlocks } from '../config';
   }
 
   /* ─── Responsive ─── */
+  @media (max-width: 600px), (max-height: 600px) {
+    .links { gap: 8px; }
+    .btn {
+      padding: 8px 14px;
+      font-size: 0.55rem;
+      border-width: 2px;
+      box-shadow: 3px 3px 0 rgba(26, 26, 26, 0.3);
+    }
+    .btn svg { width: 13px; height: 13px; }
+  }
+
   @media (max-width: 380px) {
     .links {
       flex-direction: column;
