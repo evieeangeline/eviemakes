@@ -1,6 +1,7 @@
 ---
-import { social, homeBlocks } from '../config';
+import { social, categories, projects } from '../config';
 
+const isExternal = (href: string) => /^https?:\/\//.test(href);
 ---
 <!doctype html>
 <html lang="en">
@@ -8,7 +9,7 @@ import { social, homeBlocks } from '../config';
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
-    <meta name="description" content="evie makes — coming soon" />
+    <meta name="description" content="evie makes — code and engineering projects, music, photos and a few half-finished ideas" />
     <title>evie makes</title>
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
@@ -18,192 +19,149 @@ import { social, homeBlocks } from '../config';
     />
   </head>
   <body>
+    <div class="layout">
 
-    <div class="bg-shapes">
-      {homeBlocks.map((block) => (
-        <div class="sf">
-          {block.href ? (
-            <a href={block.href} class="img-block" aria-label={block.alt} data-answer={block.answer}>
-              <img src={block.image} alt="" />
-            </a>
-          ) : (
-            <div class="img-block">
-              <img src={block.image} alt={block.alt} />
-            </div>
-          )}
-        </div>
-      ))}
+      <!-- ─── Overview ─── -->
+      <aside class="overview">
+        <h1 class="brand">
+          evie<span class="star" aria-hidden="true">✦</span>makes
+        </h1>
+
+        <p class="intro">
+          welcome! this is where i keep the things i've made: code and engineering
+          projects, music, photos from my travels, and a few half-finished ideas.
+        </p>
+
+        <nav class="links" aria-label="Social links">
+          <a href={social.linkedin} target="_blank" rel="noopener noreferrer" class="btn btn-li">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">
+              <rect x="2" y="2" width="20" height="20" rx="3"/>
+              <path d="M7 10v7M7 7v.01M12 17v-4a2 2 0 0 1 4 0v4M12 10v7"/>
+            </svg>
+            LinkedIn
+          </a>
+          <a href={social.instagram} target="_blank" rel="noopener noreferrer" class="btn btn-ig">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">
+              <rect x="2" y="2" width="20" height="20" rx="5" ry="5"/>
+              <circle cx="12" cy="12" r="4"/>
+              <circle cx="17.5" cy="6.5" r="1" fill="currentColor" stroke="none"/>
+            </svg>
+            Instagram
+          </a>
+        </nav>
+
+        <nav class="contents" aria-label="Projects by category">
+          <p class="contents-label">contents</p>
+          <ul>
+            {categories.map((cat, i) => (
+              <li>
+                <a href={`#${cat.id}`} class="cat-link" data-cat={cat.id} aria-current={i === 0 ? 'true' : undefined}>
+                  <span class="cat-star" aria-hidden="true">✦</span>{cat.label}
+                </a>
+              </li>
+            ))}
+          </ul>
+        </nav>
+      </aside>
+
+      <!-- ─── Projects ─── -->
+      <main class="box">
+        {categories.map((cat, i) => {
+          const items = projects.filter((p) => p.category === cat.id);
+          return (
+            <section class="panel" id={cat.id} data-cat={cat.id} hidden={i !== 0} aria-labelledby={`${cat.id}-title`}>
+              <header class="panel-header">
+                <h2 class="panel-title" id={`${cat.id}-title`}>{cat.label}</h2>
+                <p class="panel-blurb">{cat.blurb}</p>
+              </header>
+
+              <ul class="cards">
+                {items.map((p) => {
+                  const external = isExternal(p.href);
+                  return (
+                    <li>
+                      <a
+                        href={p.href}
+                        class="card"
+                        target={external ? '_blank' : undefined}
+                        rel={external ? 'noopener noreferrer' : undefined}
+                      >
+                        <div class="preview">
+                          {p.preview ? (
+                            <iframe
+                              src={p.preview}
+                              title={`preview of ${p.title}`}
+                              loading="lazy"
+                              tabindex="-1"
+                              aria-hidden="true"
+                              scrolling="no"
+                            ></iframe>
+                          ) : p.image ? (
+                            <img src={p.image} alt="" loading="lazy" />
+                          ) : null}
+                        </div>
+                        <div class="card-body">
+                          <h3 class="card-title">{p.title}</h3>
+                          <p class="card-desc">{p.description}</p>
+                          <span class="card-cta">{external ? 'visit site ↗' : 'have a look →'}</span>
+                        </div>
+                      </a>
+                    </li>
+                  );
+                })}
+                {items.length === 0 && <li class="empty">nothing here yet!</li>}
+              </ul>
+            </section>
+          );
+        })}
+      </main>
+
     </div>
-
-    <main>
-      <h1 class="brand">
-        evie<span class="star" aria-hidden="true">✦</span>makes
-      </h1>
-
-      <div class="accent-blocks" aria-hidden="true">
-        <span class="ab coral"></span>
-        <span class="ab teal"></span>
-        <span class="ab lav"></span>
-      </div>
-
-      <p class="tagline">hey! i'm evangeline. i like making things... here are some of them :)</p>
-
-      <div class="pips" aria-hidden="true">
-        <span class="pip lav"></span>
-        <span class="pip coral"></span>
-        <span class="pip teal"></span>
-      </div>
-
-      <nav class="links" aria-label="Social links">
-        <a
-          href={social.linkedin}
-          target="_blank"
-          rel="noopener noreferrer"
-          class="btn btn-li"
-        >
-          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">
-            <rect x="2" y="2" width="20" height="20" rx="3"/>
-            <path d="M7 10v7M7 7v.01M12 17v-4a2 2 0 0 1 4 0v4M12 10v7"/>
-          </svg>
-          LinkedIn
-        </a>
-        <a
-          href={social.instagram}
-          target="_blank"
-          rel="noopener noreferrer"
-          class="btn btn-ig"
-        >
-          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">
-            <rect x="2" y="2" width="20" height="20" rx="5" ry="5"/>
-            <circle cx="12" cy="12" r="4"/>
-            <circle cx="17.5" cy="6.5" r="1" fill="currentColor" stroke="none"/>
-          </svg>
-          Instagram
-        </a>
-      </nav>
-    </main>
-
   </body>
 </html>
 
 <script>
-  // ─── Seeded PRNG (mulberry32) ───
-  function mulberry32(seed: number) {
-    return () => {
-      seed = (seed + 0x6D2B79F5) | 0;
-      let t = Math.imul(seed ^ (seed >>> 15), 1 | seed);
-      t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
-      return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
-    };
-  }
+  // ─── Contents: show one category's panel at a time ───
+  const links  = Array.from(document.querySelectorAll<HTMLAnchorElement>('.cat-link'));
+  const panels = Array.from(document.querySelectorAll<HTMLElement>('.panel'));
 
-  function rectsOverlap(
-    a: { left: number; top: number; right: number; bottom: number },
-    b: { left: number; top: number; right: number; bottom: number },
-    margin = 0
-  ) {
-    return !(
-      a.right  + margin < b.left  ||
-      a.left   > b.right + margin ||
-      a.bottom + margin < b.top   ||
-      a.top    > b.bottom + margin
-    );
-  }
+  // Remember the open category for this tab, so coming back home (e.g. from
+  // /wip's "back home" link, which has no #category) reopens the same one
+  const STORE = 'home-category';
 
-  const SEED     = 42;
-  const MARGIN   = 24;
-  const EDGE_PAD = 20;
-
-  function layout(isResize = false) {
-    const wrappers = Array.from(document.querySelectorAll<HTMLElement>('.sf'));
-    if (!wrappers.length) return;
-
-    if (!isResize) {
-      wrappers.forEach(w => {
-        w.classList.remove('placed');
-        w.style.left = '';
-        w.style.top  = '';
-      });
+  function show(id: string, animate = false) {
+    if (!panels.some((p) => p.dataset.cat === id)) id = panels[0]?.dataset.cat ?? '';
+    sessionStorage.setItem(STORE, id);
+    for (const p of panels) {
+      const visible = p.dataset.cat === id;
+      const changed = p.hidden === visible;
+      p.hidden = !visible;
+      if (visible && changed && animate) {
+        // Float the newly shown category up, like the page does on load
+        p.classList.remove('entering');
+        void p.offsetWidth;   // restart the animation if it was mid-way
+        p.classList.add('entering');
+      }
     }
-
-    const rand = mulberry32(SEED);
-    const card = document.querySelector<HTMLElement>('main');
-    if (!card) return;
-    const cr = card.getBoundingClientRect();
-
-    const vw = window.innerWidth;
-    const vh = window.innerHeight;
-    const placed: { left: number; top: number; right: number; bottom: number }[] = [];
-
-    for (const wrapper of wrappers) {
-      const block = wrapper.querySelector<HTMLElement>('.img-block');
-      if (!block) continue;
-
-      const w = block.offsetWidth;
-      const h = block.offsetHeight;
-
-      let fx: number | null = null;
-      let fy: number | null = null;
-
-      for (let attempt = 0; attempt < 300; attempt++) {
-        const x = EDGE_PAD + rand() * (vw - w - EDGE_PAD * 2);
-        const y = EDGE_PAD + rand() * (vh - h - EDGE_PAD * 2);
-        const rect = { left: x, top: y, right: x + w, bottom: y + h };
-
-        if (rectsOverlap(rect, { left: cr.left, top: cr.top, right: cr.right, bottom: cr.bottom }, MARGIN)) continue;
-        if (placed.some(p => rectsOverlap(rect, p, MARGIN))) continue;
-
-        fx = x; fy = y;
-        placed.push(rect);
-        break;
-      }
-
-      if (fx !== null && fy !== null) {
-        wrapper.style.left = `${Math.round(fx)}px`;
-        wrapper.style.top  = `${Math.round(fy)}px`;
-        if (!isResize) wrapper.classList.add('placed');
-      }
-      // If 300 attempts fail the image stays where it was (resize) or hidden (initial).
-      // Future: push into a scroll zone below the viewport.
+    for (const l of links) {
+      if (l.dataset.cat === id) l.setAttribute('aria-current', 'true');
+      else l.removeAttribute('aria-current');
     }
   }
 
-  async function init() {
-    const imgs = Array.from(document.querySelectorAll<HTMLImageElement>('.sf img'));
-    await Promise.all(imgs.map(img => img.decode().catch(() => {})));
-    layout(false);
+  for (const link of links) {
+    link.addEventListener('click', (e) => {
+      e.preventDefault();   // no jump to the panel; just swap what the box shows
+      const id = link.dataset.cat!;
+      history.replaceState(null, '', `#${id}`);
+      show(id, true);
+    });
   }
 
-  document.fonts.ready.then(() => {
-    document.body.classList.add('fonts-ready');
-  });
+  show(location.hash.slice(1) || sessionStorage.getItem(STORE) || '');
+  window.addEventListener('hashchange', () => show(location.hash.slice(1), true));
 
-  document.querySelectorAll<HTMLAnchorElement>('[data-answer]').forEach(el => {
-    el.addEventListener('click', () => {
-      sessionStorage.setItem('wip-answer', el.dataset.answer!);
-    });
-  });
-
-  init();
-
-  let rafId: number | null = null;
-  let settleTimer: ReturnType<typeof setTimeout> | null = null;
-
-  window.addEventListener('resize', () => {
-    // Live feedback every frame while resizing
-    if (rafId !== null) cancelAnimationFrame(rafId);
-    rafId = requestAnimationFrame(() => {
-      layout(true);
-      rafId = null;
-    });
-
-    // Accurate final placement after resize settles (main has reflowed by then)
-    if (settleTimer !== null) clearTimeout(settleTimer);
-    settleTimer = setTimeout(() => {
-      layout(true);
-      settleTimer = null;
-    }, 150);
-  });
+  document.fonts.ready.then(() => document.body.classList.add('fonts-ready'));
 </script>
 
 <style>
@@ -214,6 +172,7 @@ import { social, homeBlocks } from '../config';
     --lav: #C4B5FD;
     --ink: #1A1A1A;
     --white: #FFFFFF;
+    --card-w: 280px;
   }
 
   *, *::before, *::after {
@@ -222,107 +181,68 @@ import { social, homeBlocks } from '../config';
     padding: 0;
   }
 
-  html, body {
-    height: 100%;
-  }
-
   body {
     min-height: 100vh;
     background-color: var(--yellow);
     background-image: radial-gradient(rgba(26, 26, 26, 0.1) 1.5px, transparent 1.5px);
     background-size: 28px 28px;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    overflow: hidden;
     font-family: 'Unbounded', sans-serif;
+    color: var(--ink);
   }
 
-  /* ─── Floating background shapes ─── */
-  .bg-shapes {
-    position: fixed;
-    inset: 0;
-    pointer-events: none;
-    z-index: 0;
+  /* ─── Layout: overview on the left, projects box on the right ─── */
+  .layout {
+    display: grid;
+    grid-template-columns: minmax(240px, 320px) minmax(0, 1fr);
+    gap: clamp(1.5rem, 4vw, 3.5rem);
+    align-items: start;
+    max-width: 1200px;
+    margin: 0 auto;
+    padding: clamp(1.5rem, 5vw, 3rem) clamp(1rem, 4vw, 3rem);
   }
 
-  .sf {
-    position: absolute;
-    pointer-events: none;
-    visibility: hidden;
-    opacity: 0;
-    transition: opacity 0.5s ease;
+  @media (max-width: 760px) {
+    .layout { grid-template-columns: minmax(0, 1fr); }
   }
 
-  .sf.placed {
-    visibility: visible;
-    opacity: 1;
-    transition: opacity 0.5s ease, left 0.3s ease, top 0.3s ease;
-  }
-
-  .img-block {
-    display: block;
-    width: 220px;
-    pointer-events: all;
-    transform: rotate(-1.8deg);
-    transition: transform 0.55s cubic-bezier(0.34, 1.56, 0.64, 1);
-    text-decoration: none;
-  }
-
-  a.img-block:hover,
-  .img-block:hover {
-    transform: rotate(0deg) translateY(-10px);
-  }
-
-  .img-block img {
-    width: 100%;
-    height: auto;
-    display: block;
-  }
-
-  /* ─── Main ─── */
-  main {
-    position: relative;
-    z-index: 10;
-    padding: 2.75rem 3rem;
-    max-width: 460px;
-    border: 4px solid var(--ink);
-    border-radius: 28px;
-    box-shadow: 8px 8px 0 var(--ink);
-    animation: wrapperEnter 0.8s cubic-bezier(0.34, 1.56, 0.64, 1) both;
+  /* ─── Entrance ─── */
+  .overview, .box {
+    animation: enterUp 0.7s cubic-bezier(0.34, 1.56, 0.64, 1) both;
     animation-play-state: paused;
   }
+  .box { animation-delay: 0.1s; }
 
-  body.fonts-ready main {
+  body.fonts-ready .overview,
+  body.fonts-ready .box {
     animation-play-state: running;
   }
 
-  @keyframes wrapperEnter {
-    from {
-      opacity: 0;
-      transform: translateY(40px) scale(0.88);
-    }
-    to {
-      opacity: 1;
-      transform: translateY(0) scale(1);
-    }
+  @keyframes enterUp {
+    from { opacity: 0; transform: translateY(28px); }
+    to   { opacity: 1; transform: translateY(0); }
   }
 
-  /* ─── Brand name ─── */
+  @keyframes spin {
+    to { transform: rotate(360deg); }
+  }
+
+  /* ─── Overview ─── */
+  .overview {
+    position: sticky;
+    top: clamp(1.5rem, 5vw, 3rem);
+  }
+
+  @media (max-width: 760px) {
+    .overview { position: static; }
+  }
+
   .brand {
-    font-family: 'Unbounded', sans-serif;
     font-weight: 900;
-    font-size: clamp(2.4rem, 8vw, 3.75rem);
+    font-size: clamp(2rem, 6vw, 3.25rem);
     color: var(--coral);
     line-height: 1;
     letter-spacing: -0.03em;
     text-transform: lowercase;
-    animation: staggerIn 0.5s 0.35s both;
-    animation-play-state: paused;
-  }
-
-  body.fonts-ready .brand {
-    animation-play-state: running;
   }
 
   .star {
@@ -331,100 +251,34 @@ import { social, homeBlocks } from '../config';
     font-size: 0.55em;
     vertical-align: middle;
     margin: 0 0.08em;
-    animation: spinStar 10s linear infinite;
+    animation: spin 10s linear infinite;
   }
 
-  @keyframes spinStar {
-    to { transform: rotate(360deg); }
-  }
-
-  /* ─── Accent color blocks ─── */
-  .accent-blocks {
-    display: flex;
-    gap: 7px;
-    margin: 1.5rem 0 1.3rem;
-    animation: staggerIn 0.5s 0.48s both;
-    animation-play-state: paused;
-  }
-
-  body.fonts-ready .accent-blocks {
-    animation-play-state: running;
-  }
-
-  .ab {
-    height: 9px;
-    border-radius: 5px;
-    border: 2px solid var(--ink);
-  }
-
-  .ab.coral  { background: var(--coral); flex: 2; }
-  .ab.teal   { background: var(--teal);  flex: 3; }
-  .ab.lav    { background: var(--lav);   flex: 1.5; }
-
-  /* ─── Tagline ─── */
-  .tagline {
-    font-family: 'Unbounded', sans-serif;
-    font-size: clamp(0.75rem, 2.5vw, 1rem);
+  .intro {
+    margin: 1.2rem 0 1.5rem;
+    font-size: clamp(0.68rem, 1.6vw, 0.8rem);
     font-weight: 700;
-    color: var(--ink);
-    line-height: 1.2;
-    animation: staggerIn 0.5s 0.58s both;
-    animation-play-state: paused;
+    line-height: 1.55;
+    color: rgba(26, 26, 26, 0.6);
   }
 
-  body.fonts-ready .tagline {
-    animation-play-state: running;
-  }
-
-  /* ─── Pips ─── */
-  .pips {
-    display: flex;
-    gap: 7px;
-    margin: 1.3rem 0 1.6rem;
-    animation: staggerIn 0.5s 0.68s both;
-    animation-play-state: paused;
-  }
-
-  body.fonts-ready .pips {
-    animation-play-state: running;
-  }
-
-  .pip {
-    width: 11px;
-    height: 11px;
-    border-radius: 50%;
-    border: 2px solid var(--ink);
-  }
-
-  .pip.lav   { background: var(--lav); }
-  .pip.coral { background: var(--coral); }
-  .pip.teal  { background: var(--teal); }
-
-  /* ─── Links ─── */
+  /* ─── Social buttons ─── */
   .links {
     display: flex;
     flex-wrap: wrap;
-    gap: 12px;
-    animation: staggerIn 0.5s 0.78s both;
-    animation-play-state: paused;
+    gap: 10px;
   }
 
-  body.fonts-ready .links {
-    animation-play-state: running;
-  }
-
-  /* ─── Buttons ─── */
   .btn {
     display: inline-flex;
     align-items: center;
     gap: 8px;
-    padding: 11px 20px;
+    padding: 10px 18px;
     border: 3px solid var(--ink);
     border-radius: 100px;
-    background: var(--ink);
-    color: var(--yellow);
-    font-family: 'Unbounded', sans-serif;
-    font-size: 0.62rem;
+    color: var(--white);
+    font-family: inherit;
+    font-size: 0.6rem;
     font-weight: 700;
     letter-spacing: 0.04em;
     text-transform: uppercase;
@@ -435,48 +289,255 @@ import { social, homeBlocks } from '../config';
       box-shadow 0.22s ease;
   }
 
-  .btn svg {
-    width: 16px;
-    height: 16px;
-    flex-shrink: 0;
-  }
+  .btn svg { flex-shrink: 0; }
 
   .btn:hover {
-    transform: translateY(-6px);
-    box-shadow: 7px 7px 0 rgba(26, 26, 26, 0.3);
+    transform: translateY(-4px);
+    box-shadow: 6px 6px 0 rgba(26, 26, 26, 0.3);
   }
 
-  .btn-li {
-    background: #0A66C2;
-    color: var(--white);
-    border-color: #0A66C2;
+  .btn-li { background: #0A66C2; border-color: #0A66C2; }
+  .btn-ig { background: #E1306C; border-color: #E1306C; }
+
+  /* ─── Contents list ─── */
+  .contents {
+    margin-top: 2rem;
   }
 
-  .btn-ig {
-    background: #E1306C;
-    color: var(--white);
-    border-color: #E1306C;
+  .contents-label {
+    font-size: 0.55rem;
+    font-weight: 700;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    color: rgba(26, 26, 26, 0.4);
+    margin-bottom: 0.7rem;
   }
 
-  /* ─── Stagger entrance animation ─── */
-  @keyframes staggerIn {
-    from {
-      opacity: 0;
-      transform: translateY(14px);
-    }
-    to {
-      opacity: 1;
-      transform: translateY(0);
-    }
+  .contents ul {
+    list-style: none;
+    display: flex;
+    flex-direction: column;
+    gap: 0.5rem;
   }
 
-  /* ─── Responsive ─── */
-  @media (max-width: 380px) {
-    .links {
-      flex-direction: column;
-    }
-    .btn {
-      justify-content: center;
-    }
+  @media (max-width: 760px) {
+    .contents ul { flex-direction: row; flex-wrap: wrap; gap: 0.5rem 1.4rem; }
+  }
+
+  .cat-link {
+    display: inline-flex;
+    align-items: baseline;
+    gap: 0.55em;
+    font-size: clamp(0.95rem, 2.4vw, 1.15rem);
+    font-weight: 900;
+    letter-spacing: -0.02em;
+    color: rgba(26, 26, 26, 0.45);
+    text-decoration: none;
+    transition: color 0.15s ease, transform 0.28s cubic-bezier(0.34, 1.56, 0.64, 1);
+  }
+
+  .cat-link:hover {
+    color: var(--ink);
+    transform: translateX(4px);
+  }
+
+  .cat-star {
+    display: inline-block;
+    font-size: 0.75em;
+    color: var(--teal);
+    animation: spin 10s linear infinite;
+  }
+
+  .cat-link[aria-current='true'] {
+    color: var(--ink);
+  }
+
+  /* the selected category's star turns coral and spins faster */
+  .cat-link[aria-current='true'] .cat-star {
+    color: var(--coral);
+    animation-duration: 3s;
+  }
+
+  /* ─── Projects (straight on the page; the cards carry the frames) ─── */
+  .box {
+    min-width: 0;
+  }
+
+  /* Switching category: the title floats up, then the cards one after another */
+  .panel.entering .panel-header {
+    animation: enterUp 0.6s cubic-bezier(0.34, 1.56, 0.64, 1) both;
+  }
+
+  /* a shorter rise, so it stays inside the card row's padding and never
+     flashes a scrollbar on the sideways-scrolling row */
+  .panel.entering .cards > li {
+    animation: cardUp 0.6s cubic-bezier(0.34, 1.56, 0.64, 1) both;
+  }
+
+  @keyframes cardUp {
+    from { opacity: 0; transform: translateY(16px); }
+    to   { opacity: 1; transform: translateY(0); }
+  }
+
+  .panel.entering .cards > li:nth-child(1) { animation-delay: 0.06s; }
+  .panel.entering .cards > li:nth-child(2) { animation-delay: 0.12s; }
+  .panel.entering .cards > li:nth-child(3) { animation-delay: 0.18s; }
+  .panel.entering .cards > li:nth-child(n + 4) { animation-delay: 0.24s; }
+
+  .panel-header {
+    display: flex;
+    flex-direction: column;
+    gap: 0.4rem;
+    margin-bottom: 1.5rem;
+  }
+
+  .panel-title {
+    font-weight: 900;
+    font-size: clamp(1.5rem, 4.5vw, 2.25rem);
+    color: var(--ink);
+    line-height: 1;
+    letter-spacing: -0.03em;
+  }
+
+  .panel-blurb {
+    font-size: clamp(0.68rem, 1.6vw, 0.8rem);
+    font-weight: 700;
+    color: rgba(26, 26, 26, 0.6);
+    line-height: 1.3;
+  }
+
+  /* ─── Cards: a row that scrolls sideways ─── */
+  .cards {
+    list-style: none;
+    display: flex;
+    gap: 1.75rem;
+    overflow-x: auto;
+    scroll-snap-type: x mandatory;
+    overscroll-behavior-x: contain;
+    /* room for the cards' shadows and hover lift inside the scroll area */
+    padding: 10px 16px 20px 4px;
+    margin: -10px -16px -20px -4px;
+    scrollbar-width: thin;
+    scrollbar-color: var(--ink) transparent;
+  }
+
+  .cards > li {
+    flex: 0 0 min(var(--card-w), 78vw);
+    scroll-snap-align: start;
+  }
+
+  /* Each project is a card in the same style as the /wip card */
+  .card {
+    display: flex;
+    flex-direction: column;
+    height: 100%;
+    background: var(--white);
+    border: 3px solid var(--ink);
+    border-radius: 20px;
+    box-shadow: 6px 6px 0 var(--ink);
+    overflow: hidden;
+    color: inherit;
+    text-decoration: none;
+    transition:
+      transform 0.28s cubic-bezier(0.34, 1.56, 0.64, 1),
+      box-shadow 0.22s ease;
+  }
+
+  .card:hover,
+  .card:focus-visible {
+    transform: translateY(-5px);
+    box-shadow: 8px 10px 0 var(--ink);
+  }
+
+  .card:focus-visible {
+    outline: 3px solid var(--coral);
+    outline-offset: 3px;
+  }
+
+  /* Preview: a fixed-shape window at the top of the card */
+  .preview {
+    position: relative;
+    aspect-ratio: 4 / 3;
+    overflow: hidden;
+    background: var(--lav);
+    border-bottom: 3px solid var(--ink);
+  }
+
+  /* Live site, drawn at 4× the card's size then scaled down, so it looks
+     like a desktop browser window. It can't be clicked: the card is the link. */
+  .preview iframe {
+    position: absolute;
+    top: 0;
+    left: 0;
+    width: 400%;
+    height: 400%;
+    border: 0;
+    transform: scale(0.25);
+    transform-origin: 0 0;
+    pointer-events: none;
+    background: var(--white);
+  }
+
+  /* Photos fill the window; cropped a little below centre, where the
+     subject usually is (e.g. the boat on the water) */
+  .preview img {
+    display: block;
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    object-position: 50% 65%;
+    /* smooth, not springy: a bounce would dip below full size on the way
+       back and show the edge of the window */
+    transition: transform 0.4s ease-out;
+  }
+
+  .card:hover .preview img {
+    transform: scale(1.06);
+  }
+
+  .card-body {
+    display: flex;
+    flex-direction: column;
+    gap: 0.45rem;
+    padding: 1rem 1.1rem 1.1rem;
+    flex: 1;
+  }
+
+  .card-title {
+    font-size: 0.9rem;
+    font-weight: 900;
+    letter-spacing: -0.02em;
+    line-height: 1.15;
+  }
+
+  .card-desc {
+    font-size: 0.62rem;
+    font-weight: 700;
+    line-height: 1.5;
+    color: rgba(26, 26, 26, 0.55);
+    flex: 1;
+  }
+
+  .card-cta {
+    margin-top: 0.3rem;
+    font-size: 0.55rem;
+    font-weight: 700;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    color: var(--coral);
+  }
+
+  .empty {
+    font-size: 0.7rem;
+    font-weight: 700;
+    color: rgba(26, 26, 26, 0.4);
+    padding: 2rem 0;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .star, .cat-star { animation: none; }
+    .overview, .box { animation: none; }
+    .panel.entering .panel-header,
+    .panel.entering .cards > li { animation: none; }
   }
 </style>

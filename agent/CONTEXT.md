@@ -9,7 +9,7 @@ This document is for AI agents and future contributors. Read it before making ch
 A personal portfolio and creative hub for Evangeline Sturges, a maker/creative. The domain is "evie makes."
 
 The site is a **hub**, and big projects are **separate apps**:
-1. **The hub (this repo)** — landing page, about, project index, blog posts, project write-ups / case studies, contact, and small toys (e.g. the `/wip` guessing game). Mostly static, content-driven.
+1. **The hub (this repo)** — landing page, about, project index, blog posts, project write-ups / case studies, contact, and small toys. Mostly static, content-driven.
 2. **Standalone projects** — big interactive projects are their own repos and Vercel deployments, each on a subdomain of the hub's domain. The hub only links to them.
 
 | Project | Repo | URL |
@@ -22,7 +22,9 @@ The site is a **hub**, and big projects are **separate apps**:
 
 ## Current state
 
-A business card home page at `src/pages/index.astro`: the brand name, a tagline, LinkedIn and Instagram links, and image tiles scattered around the card (configured in `src/config.ts` as `homeBlocks`). Each tile links either to a standalone project's URL or to `/wip`, a wordle-style "guess the page name" game shown for projects that aren't built yet. `/wip` reads the answer from `sessionStorage` (set by the tile's `answer`), which only works for same-origin links.
+The home page at `src/pages/index.astro` has two columns (stacked on narrow screens). On the left is the overview: the brand name, a short intro, LinkedIn and Instagram buttons, and a **contents** list of project categories with spinning star bullets. On the right, straight on the page background, is the selected category's title and a sideways-scrolling row of project cards (white with a dark border and shadow, like the `/wip` card). Picking a category swaps what's shown and sets the URL hash (`/#engineering`), so categories can be linked to.
+
+Categories and projects are configured in `src/config.ts` (`categories`, `projects`). A project card shows either a live, scaled-down preview of its site in an iframe (`preview`, which only works if that site allows being framed) or an image (`image`). Cards link either to a standalone project's URL, or to `/wip`, a generic "work in progress" page for projects that aren't written up yet.
 
 There's also a `404.astro` page. The rest of the site is still to be built.
 
@@ -105,15 +107,14 @@ yarn preview        # preview the build
 src/
   pages/
     index.astro         # business card home page with project tiles
-    wip.astro           # "work in progress" guessing game
+    wip.astro           # generic "work in progress" page
     404.astro
-  config.ts             # social links and home page tiles (homeBlocks)
+  config.ts             # social links, project categories and projects
   components/           # shared React and Astro components (to be populated)
   content/              # Astro content collections (to be created)
     projects/           # .mdx project write-ups
 agent/
   CONTEXT.md            # this file
-  IMAGE-LAYOUT.md       # how the home page tiles are placed
 public/
   favicon.svg           # branded: yellow bg, coral "e", teal star
   images/               # home page tiles, 404 image

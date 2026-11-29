@@ -3,14 +3,41 @@ export const social = {
   instagram: "https://www.instagram.com/the_little_evie_workshop/",
 };
 
-export type HomeBlock = {
-  image: string;
-  alt: string;
-  href?: string;     // internal path, or full URL for projects on their own subdomain
-  answer?: string;   // name to guess on /wip — only for blocks linking there
+/** The contents list on the home page. Each category shows its projects as cards. */
+export type Category = {
+  id: string;        // used in the URL, e.g. /#engineering
+  label: string;
+  blurb: string;     // one line under the heading in the projects box
 };
 
-export const homeBlocks: HomeBlock[] = [
-  { image: '/images/home/fih crop.png', alt: 'lace fish',         href: 'https://lacefish.eviemakes.com' },
-  { image: '/images/home/boat.png',     alt: 'water bottle boat', href: '/wip', answer: 'WATER BOTTLE BOAT' },
+export const categories: Category[] = [
+  { id: 'web',         label: 'web',         blurb: 'websites and apps i\'ve built' },
+  { id: 'engineering', label: 'engineering', blurb: 'things i\'ve built in the real world' },
+];
+
+export type Project = {
+  title: string;
+  description: string;
+  category: Category['id'];
+  href: string;      // internal path, or full URL for projects on their own subdomain
+  // What the card shows: a live, scaled-down view of the site, or an image
+  preview?: string;  // URL to show live (the site must allow being framed)
+  image?: string;    // fills the preview area, cropped to fit
+};
+
+export const projects: Project[] = [
+  {
+    title: 'metro exit strategy',
+    description: 'pick the right sydney metro door and step off closest to your exit',
+    category: 'web',
+    href: 'https://metroexit.eviemakes.com',
+    preview: 'https://metroexit.eviemakes.com',
+  },
+  {
+    title: 'water bottle boat',
+    description: 'a boat made from plastic water bottles (write-up coming soon)',
+    category: 'engineering',
+    href: '/wip',
+    image: '/images/projects/water-bottle-boat.jpg',
+  },
 ];
