@@ -11,7 +11,7 @@ export type Category = {
 };
 
 export const categories: Category[] = [
-  { id: 'web',         label: 'web',         blurb: 'websites and apps i\'ve built' },
+  { id: 'web',         label: 'web & apps',  blurb: "websites and apps i've built (or vibe coded - sue me!)" },
   { id: 'engineering', label: 'engineering', blurb: 'things i\'ve built in the real world' },
 ];
 
