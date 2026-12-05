@@ -34,6 +34,13 @@ export const projects: Project[] = [
     preview: 'https://metroexit.eviemakes.com',
   },
   {
+    title: 'hottest 100 tier list',
+    description: 'sort the songs of the year into tiers so you know what to vote for in triple j\'s hottest 100 (unofficial, not affiliated with triple j)',
+    category: 'web',
+    href: 'https://hottest100.eviemakes.com',
+    preview: 'https://hottest100.eviemakes.com',
+  },
+  {
     title: 'water bottle boat',
     description: 'a boat made from plastic water bottles (write-up coming soon)',
     category: 'engineering',
